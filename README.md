@@ -2,6 +2,8 @@
 
 ハースストーン・バトルグラウンドの **ミニオン / 酒場の呪文 / 悪夢の恵み / 装飾品（下級・上級） / ヒーロー / 時渡カード** をキャンバス上に自由に配置し、マインドマップのように線で繋いで構成・移行ルート・シナジー・対策を整理できるフロントエンド完結型Webアプリです。
 
+**Webアプリ（GitHub Pages）**: https://bookbear.github.io/Battlegrounds-Strategy-Canvas/
+
 ## 主な機能
 
 - **⚔ `Power.log` からの実戦盤面インポート（ブラウザ内完結・省メモリストリーミング解析）**
@@ -25,7 +27,7 @@
   - **📷 PNG画像書き出し**（マップ全体を高解像度PNGとして保存）
   - **↻ DB更新** ボタンでブラウザから直接 HearthstoneJSON の最新カードデータを取得してキャッシュ更新可能
 
-## ローカルでの起動方法（Node.js 不要）
+## ローカルでの起動方法
 
 Windows では `start_server.bat` をダブルクリックするか、ターミナルで以下を実行します：
 
@@ -35,17 +37,5 @@ python serve.py
 
 自動でブラウザが開き、`http://127.0.0.1:8765/` で利用できます。
 
-## GitHub Pages での公開方法
-
-ビルド工程不要のネイティブ ES Modules 構成（`.nojekyll` 同梱済み）のため、リポジトリを GitHub に push して以下の設定をするだけで無料公開できます：
-
-1. リポジトリの **Settings → Pages** を開く
-2. **Build and deployment → Source** で `Deploy from a branch` を選択
-3. **Branch** に `main`、フォルダに `/ (root)` を指定して **Save**
-
-※ 静的公開環境ではローカル専用の `/api/...` リクエストを自動スキップし、PNG出力は CORS 対応プロキシ（`wsrv.nl`）へ自動切替、また `Power.log` の読み込みはブラウザ内ストリーム解析で完結動作します（ログは外部送信されません）。
-
-## カードカタログの自動・手動更新
-
-- **GitHub Actions 自動更新**: `.github/workflows/update-catalog.yml` により毎週月曜に最新カードDBをチェックし、パッチ更新で差分があった場合のみ `data/bg_catalog.json` を自動コミットします（GitHub の **Actions** タブからいつでも手動実行も可能）。
-- **ローカル手動更新**: `python scripts/build_catalog.py` またはアプリ右上の **「↻ DB更新」** ボタンからも最新化できます。
+## カードカタログの手動更新
+ `python scripts/build_catalog.py` またはアプリ右上の **「↻ DB更新」** ボタンからも最新化できます。
