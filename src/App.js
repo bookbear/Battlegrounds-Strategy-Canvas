@@ -45,13 +45,14 @@ import {
   computeNextCanvasOrigin,
 } from "./boardLayout.js";
 import { CardNode, CatalogContext } from "./components/CardNode.js";
-import { NoteNode, FrameNode } from "./components/NoteNode.js";
+import { NoteNode, FrameNode, NodeEditContext } from "./components/NoteNode.js";
 import { StrategyEdge } from "./components/StrategyEdge.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { Inspector } from "./components/Inspector.js";
 import { TopBar } from "./components/TopBar.js";
 import { CardModal } from "./components/CardModal.js";
 import { PowerLogModal } from "./components/PowerLogModal.js";
+import { CanvasContextMenu } from "./components/CanvasContextMenu.js";
 
 const NODE_TYPES = {
   cardNode: CardNode,
@@ -109,6 +110,10 @@ function Workspace({ catalog, onCatalogReplaced }) {
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [isRefreshingCatalog, setIsRefreshingCatalog] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+
+  // Context menu & inline editing state
+  const [contextMenu, setContextMenu] = useState(null);
+  const [editingNodeId, setEditingNodeId] = useState(null);
 
   // Power.log modal & in-memory parsed session
   const [powerLogModalOpen, setPowerLogModalOpen] = useState(false);
@@ -174,6 +179,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
       const sourceList = listOverride || maps;
       const target = sourceList.find((m) => m.id === targetId);
       if (!target) return;
+      setContextMenu(null);
+      setEditingNodeId(null);
       // Flush current map state before switching
       const syncedList = sourceList.map((m) =>
         m.id === activeMapId
@@ -199,6 +206,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
   );
 
   const handleCreateBlankMap = useCallback(() => {
+    setContextMenu(null);
+    setEditingNodeId(null);
     const newMap = {
       id: makeId("map"),
       name: `新規戦略マップ ${maps.length + 1}`,
@@ -231,6 +240,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
 
   const handleDuplicateCurrentMap = useCallback(() => {
     if (!activeMap) return;
+    setContextMenu(null);
+    setEditingNodeId(null);
     const copy = {
       id: makeId("map"),
       name: `${activeMap.name} (コピー)`,
@@ -251,6 +262,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
   const handleDeleteCurrentMap = useCallback(() => {
     if (maps.length <= 1 || !activeMap) return;
     if (!window.confirm(`「${activeMap.name}」を削除しますか？`)) return;
+    setContextMenu(null);
+    setEditingNodeId(null);
     const remaining = maps.filter((m) => m.id !== activeMapId);
     const nextActive = remaining[0];
     setMaps(remaining);
@@ -280,6 +293,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
 
   const handleInsertSampleMap = useCallback(
     (sampleMap) => {
+      setContextMenu(null);
+      setEditingNodeId(null);
       const copy = {
         ...structuredClone(sampleMap),
         id: makeId("map"),
@@ -399,6 +414,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
   // Undo / Redo handlers
   const handleUndo = useCallback(() => {
     if (past.length === 0) return;
+    setEditingNodeId(null);
     const previous = past[past.length - 1];
     const currentSnap = {
       nodes: structuredClone(stripSelection(nodesRef.current)),
@@ -412,6 +428,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
 
   const handleRedo = useCallback(() => {
     if (future.length === 0) return;
+    setEditingNodeId(null);
     const next = future[0];
     const currentSnap = {
       nodes: structuredClone(stripSelection(nodesRef.current)),
@@ -469,46 +486,103 @@ function Workspace({ catalog, onCatalogReplaced }) {
     [addCardNodeAt, getCenterPosition]
   );
 
+  const addTextAt = useCallback(
+    (position, { autoEdit = true } = {}) => {
+      recordSnapshot();
+      const id = makeId("text");
+      const newNode = {
+        id,
+        type: "noteNode",
+        position: {
+          x: Math.round(position.x),
+          y: Math.round(position.y - 18),
+        },
+        selected: true,
+        data: {
+          variant: "text",
+          title: "",
+          text: "テキストを入力",
+          theme: "slate",
+          fontSize: "md",
+        },
+      };
+      setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), newNode]);
+      setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+      if (autoEdit) {
+        setTimeout(() => setEditingNodeId(id), 0);
+      }
+    },
+    [recordSnapshot, setNodes, setEdges]
+  );
+
+  const addNoteAt = useCallback(
+    (position, { autoEdit = false } = {}) => {
+      recordSnapshot();
+      const id = makeId("note");
+      const newNode = {
+        id,
+        type: "noteNode",
+        position: {
+          x: Math.round(position.x),
+          y: Math.round(position.y),
+        },
+        selected: true,
+        data: {
+          variant: "note",
+          title: "戦略メモ",
+          text: "参入条件やターン進行メモを記入...",
+          theme: "gold",
+        },
+      };
+      setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), newNode]);
+      setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+      if (autoEdit) {
+        setTimeout(() => setEditingNodeId(id), 0);
+      }
+    },
+    [recordSnapshot, setNodes, setEdges]
+  );
+
+  const addFrameAt = useCallback(
+    (position, { autoEdit = false } = {}) => {
+      recordSnapshot();
+      const id = makeId("frame");
+      const newNode = {
+        id,
+        type: "frameNode",
+        position: {
+          x: Math.round(position.x),
+          y: Math.round(position.y),
+        },
+        zIndex: -1,
+        style: { width: 420, height: 320 },
+        selected: true,
+        data: {
+          title: "フェーズ / グループ枠",
+          subtitle: "カードを重ねて整理できます（角をドラッグでサイズ変更）",
+          theme: "blue",
+        },
+      };
+      setNodes((nds) => [
+        newNode,
+        ...nds.map((n) => ({ ...n, selected: false })),
+      ]);
+      setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+      if (autoEdit) {
+        setTimeout(() => setEditingNodeId(id), 0);
+      }
+    },
+    [recordSnapshot, setNodes, setEdges]
+  );
+
   const handleAddNote = useCallback(() => {
-    recordSnapshot();
-    const pos = getCenterPosition();
-    const newNode = {
-      id: makeId("note"),
-      type: "noteNode",
-      position: pos,
-      selected: true,
-      data: {
-        title: "戦略メモ",
-        text: "参入条件やターン進行メモを記入...",
-        theme: "gold",
-      },
-    };
-    setNodes((nds) => [...nds.map((n) => ({ ...n, selected: false })), newNode]);
-    setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
-  }, [getCenterPosition, recordSnapshot, setNodes, setEdges]);
+    addNoteAt(getCenterPosition());
+  }, [addNoteAt, getCenterPosition]);
 
   const handleAddFrame = useCallback(() => {
-    recordSnapshot();
     const pos = getCenterPosition();
-    const newNode = {
-      id: makeId("frame"),
-      type: "frameNode",
-      position: { x: pos.x - 100, y: pos.y - 60 },
-      zIndex: -1,
-      style: { width: 420, height: 320 },
-      selected: true,
-      data: {
-        title: "フェーズ / グループ枠",
-        subtitle: "カードを重ねて整理できます（角をドラッグでサイズ変更）",
-        theme: "blue",
-      },
-    };
-    setNodes((nds) => [
-      newNode,
-      ...nds.map((n) => ({ ...n, selected: false })),
-    ]);
-    setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
-  }, [getCenterPosition, recordSnapshot, setNodes, setEdges]);
+    addFrameAt({ x: pos.x - 100, y: pos.y - 60 });
+  }, [addFrameAt, getCenterPosition]);
 
   // JSON Export & Import
   const handleExportJson = useCallback(() => {
@@ -659,6 +733,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
   );
 
   const handleNodeDragStart = useCallback(() => {
+    setContextMenu(null);
     recordSnapshot();
   }, [recordSnapshot]);
 
@@ -722,6 +797,37 @@ function Workspace({ catalog, onCatalogReplaced }) {
     );
   }, [recordSnapshot, setNodes, setEdges]);
 
+  const handleDeleteNodeById = useCallback(
+    (nodeId) => {
+      if (!nodeId) return;
+      recordSnapshot();
+      setEditingNodeId((cur) => (cur === nodeId ? null : cur));
+      setNodes((nds) => nds.filter((n) => n.id !== nodeId));
+      setEdges((eds) =>
+        eds.filter((e) => e.source !== nodeId && e.target !== nodeId)
+      );
+    },
+    [recordSnapshot, setNodes, setEdges]
+  );
+
+  const handleDeleteEdgeById = useCallback(
+    (edgeId) => {
+      if (!edgeId) return;
+      recordSnapshot();
+      setEdges((eds) => eds.filter((e) => e.id !== edgeId));
+    },
+    [recordSnapshot, setEdges]
+  );
+
+  const handleToggleGoldenNode = useCallback(
+    (node) => {
+      if (!node) return;
+      recordSnapshot();
+      handleUpdateNodeData(node.id, { golden: !node.data?.golden });
+    },
+    [recordSnapshot, handleUpdateNodeData]
+  );
+
   const handleDuplicateNode = useCallback(
     (targetNode) => {
       const sourceNodes = targetNode
@@ -731,16 +837,70 @@ function Workspace({ catalog, onCatalogReplaced }) {
       recordSnapshot();
       const clones = sourceNodes.map((n) => ({
         ...structuredClone(n),
-        id: makeId(n.type === "noteNode" ? "note" : "node"),
+        id: makeId(
+          n.type === "frameNode" ? "frame" : n.type === "noteNode" ? "note" : "node"
+        ),
         position: { x: n.position.x + 42, y: n.position.y + 42 },
         selected: true,
       }));
+      const frameClones = clones.filter((n) => n.type === "frameNode");
+      const otherClones = clones.filter((n) => n.type !== "frameNode");
       setNodes((nds) => [
+        ...frameClones,
         ...nds.map((n) => ({ ...n, selected: false })),
-        ...clones,
+        ...otherClones,
       ]);
     },
     [recordSnapshot, setNodes]
+  );
+
+  // Canvas right-click context menu handlers
+  const getMenuPosition = useCallback(
+    (event) => {
+      const rect = reactFlowWrapper.current?.getBoundingClientRect();
+      const x = rect ? event.clientX - rect.left : event.clientX;
+      const y = rect ? event.clientY - rect.top : event.clientY;
+      const flowPos = screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+      return { x, y, flowPos };
+    },
+    [screenToFlowPosition]
+  );
+
+  const handlePaneContextMenu = useCallback(
+    (event) => {
+      event.preventDefault();
+      setEditingNodeId(null);
+      const { x, y, flowPos } = getMenuPosition(event);
+      setContextMenu({ kind: "pane", x, y, flowPos });
+    },
+    [getMenuPosition]
+  );
+
+  const handleNodeContextMenu = useCallback(
+    (event, node) => {
+      event.preventDefault();
+      setEditingNodeId(null);
+      const { x, y, flowPos } = getMenuPosition(event);
+      setNodes((nds) => nds.map((n) => ({ ...n, selected: n.id === node.id })));
+      setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
+      setContextMenu({ kind: "node", x, y, flowPos, node });
+    },
+    [getMenuPosition, setNodes, setEdges]
+  );
+
+  const handleEdgeContextMenu = useCallback(
+    (event, edge) => {
+      event.preventDefault();
+      setEditingNodeId(null);
+      const { x, y, flowPos } = getMenuPosition(event);
+      setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
+      setEdges((eds) => eds.map((e) => ({ ...e, selected: e.id === edge.id })));
+      setContextMenu({ kind: "edge", x, y, flowPos, edge });
+    },
+    [getMenuPosition, setNodes, setEdges]
   );
 
   const handleSpawnLinkedDarkGift = useCallback(
@@ -788,6 +948,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
     if (!window.confirm("現在のマップ内の全ノード・接続線を消去しますか？（Ctrl+Zで戻せます）")) {
       return;
     }
+    setContextMenu(null);
+    setEditingNodeId(null);
     recordSnapshot();
     setNodes([]);
     setEdges([]);
@@ -819,6 +981,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
   // PNG Export
   const handleExportPng = useCallback(async () => {
     try {
+      setContextMenu(null);
+      setEditingNodeId(null);
       setIsExportingPng(true);
       await exportCanvasToPng(nodesRef.current, activeMap?.name || "bg-strategy");
       showToast("PNG画像を出力しました！", "success");
@@ -866,191 +1030,237 @@ function Workspace({ catalog, onCatalogReplaced }) {
     [cardById, handleInspectCard]
   );
 
+  const nodeEditCtxValue = useMemo(
+    () => ({
+      editingNodeId,
+      setEditingNodeId,
+      onUpdateNodeData: handleUpdateNodeData,
+    }),
+    [editingNodeId, handleUpdateNodeData]
+  );
+
   const sampleTemplates = useMemo(() => createSampleMaps(cardById), [cardById]);
 
   return html`
     <${CatalogContext.Provider} value=${catalogCtxValue}>
-      <div className="app-shell">
-        <${TopBar}
-          maps=${maps}
-          activeMap=${activeMap}
-          onSelectMap=${(id) => switchToMap(id)}
-          onCreateBlankMap=${handleCreateBlankMap}
-          onDuplicateCurrentMap=${handleDuplicateCurrentMap}
-          onDeleteCurrentMap=${handleDeleteCurrentMap}
-          onRenameCurrentMap=${handleRenameCurrentMap}
-          onLoadTemplate=${() => setTemplateModalOpen(true)}
-          onOpenPowerLogModal=${() => setPowerLogModalOpen(true)}
-          hasLoadedPowerLog=${Boolean(powerLogSession?.games?.length)}
-          canUndo=${past.length > 0}
-          canRedo=${future.length > 0}
-          onUndo=${handleUndo}
-          onRedo=${handleRedo}
-          onFitView=${() => fitView({ padding: 0.18, duration: 280 })}
-          onClearCanvas=${handleClearCanvas}
-          onExportJson=${handleExportJson}
-          onImportJsonFile=${handleImportJsonFile}
-          onExportPng=${handleExportPng}
-          isExportingPng=${isExportingPng}
-          onRefreshCatalog=${handleRefreshCatalog}
-          isRefreshingCatalog=${isRefreshingCatalog}
-          defaultEdgePreset=${defaultEdgePreset}
-          onChangeDefaultEdgePreset=${setDefaultEdgePreset}
-        />
-
-        <div className="workspace-body">
-          <${Sidebar}
-            cards=${catalog.cards || []}
-            onAddCard=${handleAddCardCentered}
-            onAddNote=${handleAddNote}
-            onAddFrame=${handleAddFrame}
-            onInspectCard=${handleInspectCard}
-            collapsed=${sidebarCollapsed}
-            onToggleCollapse=${() => setSidebarCollapsed((v) => !v)}
-          />
-
-          <main
-            className="canvas-stage"
-            ref=${reactFlowWrapper}
-            onDragOver=${handleDragOver}
-            onDrop=${handleDrop}
-          >
-            <${ReactFlow}
-              nodes=${nodes}
-              edges=${edges}
-              onNodesChange=${onNodesChange}
-              onEdgesChange=${onEdgesChange}
-              onConnect=${handleConnect}
-              onNodeDragStart=${handleNodeDragStart}
-              nodeTypes=${NODE_TYPES}
-              edgeTypes=${EDGE_TYPES}
-              connectionMode=${ConnectionMode.Loose}
-              deleteKeyCode=${["Backspace", "Delete"]}
-              fitView
-              fitViewOptions=${{ padding: 0.18 }}
-              minZoom=${0.12}
-              maxZoom=${2.2}
-              proOptions=${{ hideAttribution: true }}
-            >
-              <${Background} color="#262c3d" gap=${24} size=${1.5} />
-              <${Controls} showInteractive=${false} />
-              <${MiniMap}
-                pannable
-                zoomable
-                nodeColor=${(n) => {
-                  if (n.type === "frameNode") return "#1e3a5f";
-                  if (n.type === "noteNode") return "#eab308";
-                  const c = cardById.get(n.data?.cardId) || n.data?.fallbackCard;
-                  return CATEGORY_MAP[c?.category]?.accent || "#94a3b8";
-                }}
-                maskColor="rgba(10, 13, 20, 0.72)"
-              />
-            </${ReactFlow}>
-
-            ${nodes.length === 0 &&
-            html`
-              <div className="empty-canvas-overlay">
-                <div className="empty-canvas-card">
-                  <div className="empty-icon">✦</div>
-                  <h3>左の一覧からカードを配置、または Power.log から盤面を展開</h3>
-                  <p>
-                    ミニオン・酒場の呪文・悪夢の恵み・装飾品・ヒーローを自由に並べ、<br />
-                    カードの四辺にある丸からドラッグしてシナジーや移行ルートを線で繋げられます。
-                  </p>
-                  <div className="empty-actions">
-                    <button
-                      type="button"
-                      className="primary-cta-btn"
-                      onClick=${() => setPowerLogModalOpen(true)}
-                    >
-                      ⚔ Power.log から試合・ターンの盤面を読み込む
-                    </button>
-                  </div>
-                </div>
-              </div>
-            `}
-
-            ${toast &&
-            html`
-              <div className=${`toast-banner ${toast.kind}`}>
-                ${toast.msg}
-              </div>
-            `}
-          </main>
-
-          <${Inspector}
-            selectedNode=${selectedNode}
-            selectedEdge=${selectedEdge}
-            cardById=${cardById}
-            darkGifts=${darkGifts}
-            onUpdateNodeData=${handleUpdateNodeData}
-            onUpdateEdge=${handleUpdateEdge}
-            onReverseEdge=${handleReverseEdge}
-            onDeleteSelected=${handleDeleteSelected}
-            onDuplicateNode=${handleDuplicateNode}
-            onSpawnLinkedDarkGift=${handleSpawnLinkedDarkGift}
-            onInspectCard=${handleInspectCard}
+      <${NodeEditContext.Provider} value=${nodeEditCtxValue}>
+        <div className="app-shell">
+          <${TopBar}
+            maps=${maps}
+            activeMap=${activeMap}
+            onSelectMap=${(id) => switchToMap(id)}
+            onCreateBlankMap=${handleCreateBlankMap}
+            onDuplicateCurrentMap=${handleDuplicateCurrentMap}
+            onDeleteCurrentMap=${handleDeleteCurrentMap}
+            onRenameCurrentMap=${handleRenameCurrentMap}
+            onLoadTemplate=${() => setTemplateModalOpen(true)}
+            onOpenPowerLogModal=${() => setPowerLogModalOpen(true)}
+            hasLoadedPowerLog=${Boolean(powerLogSession?.games?.length)}
+            canUndo=${past.length > 0}
+            canRedo=${future.length > 0}
+            onUndo=${handleUndo}
+            onRedo=${handleRedo}
+            onFitView=${() => fitView({ padding: 0.18, duration: 280 })}
+            onClearCanvas=${handleClearCanvas}
+            onExportJson=${handleExportJson}
+            onImportJsonFile=${handleImportJsonFile}
+            onExportPng=${handleExportPng}
+            isExportingPng=${isExportingPng}
+            onRefreshCatalog=${handleRefreshCatalog}
+            isRefreshingCatalog=${isRefreshingCatalog}
             defaultEdgePreset=${defaultEdgePreset}
             onChangeDefaultEdgePreset=${setDefaultEdgePreset}
           />
-        </div>
 
-        ${templateModalOpen &&
-        html`
-          <div className="modal-backdrop" onClick=${() => setTemplateModalOpen(false)}>
-            <div className="template-dialog" onClick=${(e) => e.stopPropagation()}>
-              <div className="template-dialog-hdr">
-                <h3>サンプル戦略テンプレートを追加</h3>
-                <button
-                  type="button"
-                  className="modal-close-btn static"
-                  onClick=${() => setTemplateModalOpen(false)}
-                >
-                  ×
-                </button>
-              </div>
-              <p className="template-dialog-desc">
-                選択したテンプレートが新しいマップとして追加されます（作成後に自由に編集できます）。
-              </p>
-              <div className="template-list">
-                ${sampleTemplates.map(
-                  (tpl) => html`
-                    <button
-                      key=${tpl.id}
-                      type="button"
-                      className="template-item-btn"
-                      onClick=${() => handleInsertSampleMap(tpl)}
-                    >
-                      <div className="tpl-name">${tpl.name}</div>
-                      <div className="tpl-meta">
-                        ノード ${tpl.nodes.length} 個 / 接続線 ${tpl.edges.length} 本
-                      </div>
-                    </button>
-                  `
-                )}
+          <div className="workspace-body">
+            <${Sidebar}
+              cards=${catalog.cards || []}
+              onAddCard=${handleAddCardCentered}
+              onAddNote=${handleAddNote}
+              onAddFrame=${handleAddFrame}
+              onInspectCard=${handleInspectCard}
+              collapsed=${sidebarCollapsed}
+              onToggleCollapse=${() => setSidebarCollapsed((v) => !v)}
+            />
+
+            <main
+              className="canvas-stage"
+              ref=${reactFlowWrapper}
+              onDragOver=${handleDragOver}
+              onDrop=${handleDrop}
+            >
+              <${ReactFlow}
+                nodes=${nodes}
+                edges=${edges}
+                onNodesChange=${onNodesChange}
+                onEdgesChange=${onEdgesChange}
+                onConnect=${handleConnect}
+                onNodeDragStart=${handleNodeDragStart}
+                onPaneContextMenu=${handlePaneContextMenu}
+                onNodeContextMenu=${handleNodeContextMenu}
+                onEdgeContextMenu=${handleEdgeContextMenu}
+                onPaneClick=${() => {
+                  setContextMenu(null);
+                  setEditingNodeId(null);
+                }}
+                onNodeClick=${() => setContextMenu(null)}
+                onEdgeClick=${() => setContextMenu(null)}
+                onMoveStart=${() => setContextMenu(null)}
+                nodeTypes=${NODE_TYPES}
+                edgeTypes=${EDGE_TYPES}
+                connectionMode=${ConnectionMode.Loose}
+                deleteKeyCode=${["Backspace", "Delete"]}
+                fitView
+                fitViewOptions=${{ padding: 0.18 }}
+                minZoom=${0.12}
+                maxZoom=${2.2}
+                proOptions=${{ hideAttribution: true }}
+              >
+                <${Background} color="#262c3d" gap=${24} size=${1.5} />
+                <${Controls} showInteractive=${false} />
+                <${MiniMap}
+                  pannable
+                  zoomable
+                  nodeColor=${(n) => {
+                    if (n.type === "frameNode") return "#1e3a5f";
+                    if (n.type === "noteNode") {
+                      return n.data?.variant === "text" ? "#e2e8f0" : "#eab308";
+                    }
+                    const c = cardById.get(n.data?.cardId) || n.data?.fallbackCard;
+                    return CATEGORY_MAP[c?.category]?.accent || "#94a3b8";
+                  }}
+                  maskColor="rgba(10, 13, 20, 0.72)"
+                />
+              </${ReactFlow}>
+
+              <${CanvasContextMenu}
+                menu=${contextMenu}
+                containerRef=${reactFlowWrapper}
+                cardById=${cardById}
+                canUndo=${past.length > 0}
+                canRedo=${future.length > 0}
+                onClose=${() => setContextMenu(null)}
+                onAddTextAt=${(pos) => addTextAt(pos, { autoEdit: true })}
+                onAddNoteAt=${(pos) => addNoteAt(pos, { autoEdit: false })}
+                onAddFrameAt=${(pos) => addFrameAt(pos, { autoEdit: false })}
+                onStartEditNode=${(nodeId) => setEditingNodeId(nodeId)}
+                onDuplicateNode=${handleDuplicateNode}
+                onDeleteNode=${handleDeleteNodeById}
+                onInspectCard=${handleInspectCard}
+                onToggleGolden=${handleToggleGoldenNode}
+                onReverseEdge=${handleReverseEdge}
+                onDeleteEdge=${handleDeleteEdgeById}
+                onOpenPowerLogModal=${() => setPowerLogModalOpen(true)}
+                onFitView=${() => fitView({ padding: 0.18, duration: 280 })}
+                onUndo=${handleUndo}
+                onRedo=${handleRedo}
+              />
+
+              ${nodes.length === 0 &&
+              html`
+                <div className="empty-canvas-overlay">
+                  <div className="empty-canvas-card">
+                    <div className="empty-icon">✦</div>
+                    <h3>左の一覧からカードを配置、または Power.log から盤面を展開</h3>
+                    <p>
+                      ミニオン・酒場の呪文・悪夢の恵み・装飾品・ヒーローを自由に並べ、<br />
+                      右クリックでテキストやエリア枠を追加したり、ノード端からドラッグして線で繋げられます。
+                    </p>
+                    <div className="empty-actions">
+                      <button
+                        type="button"
+                        className="primary-cta-btn"
+                        onClick=${() => setPowerLogModalOpen(true)}
+                      >
+                        ⚔ Power.log から試合・ターンの盤面を読み込む
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `}
+
+              ${toast &&
+              html`
+                <div className=${`toast-banner ${toast.kind}`}>
+                  ${toast.msg}
+                </div>
+              `}
+            </main>
+
+            <${Inspector}
+              selectedNode=${selectedNode}
+              selectedEdge=${selectedEdge}
+              cardById=${cardById}
+              darkGifts=${darkGifts}
+              onUpdateNodeData=${handleUpdateNodeData}
+              onUpdateEdge=${handleUpdateEdge}
+              onReverseEdge=${handleReverseEdge}
+              onDeleteSelected=${handleDeleteSelected}
+              onDuplicateNode=${handleDuplicateNode}
+              onSpawnLinkedDarkGift=${handleSpawnLinkedDarkGift}
+              onInspectCard=${handleInspectCard}
+              defaultEdgePreset=${defaultEdgePreset}
+              onChangeDefaultEdgePreset=${setDefaultEdgePreset}
+            />
+          </div>
+
+          ${templateModalOpen &&
+          html`
+            <div className="modal-backdrop" onClick=${() => setTemplateModalOpen(false)}>
+              <div className="template-dialog" onClick=${(e) => e.stopPropagation()}>
+                <div className="template-dialog-hdr">
+                  <h3>サンプル戦略テンプレートを追加</h3>
+                  <button
+                    type="button"
+                    className="modal-close-btn static"
+                    onClick=${() => setTemplateModalOpen(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <p className="template-dialog-desc">
+                  選択したテンプレートが新しいマップとして追加されます（作成後に自由に編集できます）。
+                </p>
+                <div className="template-list">
+                  ${sampleTemplates.map(
+                    (tpl) => html`
+                      <button
+                        key=${tpl.id}
+                        type="button"
+                        className="template-item-btn"
+                        onClick=${() => handleInsertSampleMap(tpl)}
+                      >
+                        <div className="tpl-name">${tpl.name}</div>
+                        <div className="tpl-meta">
+                          ノード ${tpl.nodes.length} 個 / 接続線 ${tpl.edges.length} 本
+                        </div>
+                      </button>
+                    `
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        `}
+          `}
 
-        <${PowerLogModal}
-          isOpen=${powerLogModalOpen}
-          onClose=${() => setPowerLogModalOpen(false)}
-          lookups=${lookups}
-          powerLogSession=${powerLogSession}
-          onSessionLoaded=${setPowerLogSession}
-          onPlaceBoard=${handlePlacePowerLogBoard}
-          onInspectCard=${handleInspectCard}
-          pendingDroppedFile=${pendingDroppedLogFile}
-          onClearPendingDroppedFile=${() => setPendingDroppedLogFile(null)}
-        />
+          <${PowerLogModal}
+            isOpen=${powerLogModalOpen}
+            onClose=${() => setPowerLogModalOpen(false)}
+            lookups=${lookups}
+            powerLogSession=${powerLogSession}
+            onSessionLoaded=${setPowerLogSession}
+            onPlaceBoard=${handlePlacePowerLogBoard}
+            onInspectCard=${handleInspectCard}
+            pendingDroppedFile=${pendingDroppedLogFile}
+            onClearPendingDroppedFile=${() => setPendingDroppedLogFile(null)}
+          />
 
-        <${CardModal}
-          modalState=${modalState}
-          onClose=${() => setModalState(null)}
-          onAddCard=${handleAddCardCentered}
-        />
-      </div>
+          <${CardModal}
+            modalState=${modalState}
+            onClose=${() => setModalState(null)}
+            onAddCard=${handleAddCardCentered}
+          />
+        </div>
+      </${NodeEditContext.Provider}>
     </${CatalogContext.Provider}>
   `;
 }

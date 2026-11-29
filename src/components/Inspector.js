@@ -21,6 +21,13 @@ const EDGE_LABEL_SUGGESTIONS = [
   "入れ替え候補",
 ];
 
+const TEXT_SIZE_OPTIONS = [
+  { id: "sm", label: "小" },
+  { id: "md", label: "中" },
+  { id: "lg", label: "大" },
+  { id: "xl", label: "特大" },
+];
+
 export function Inspector({
   selectedNode,
   selectedEdge,
@@ -78,9 +85,10 @@ export function Inspector({
         <div className="inspector-section">
           <div className="inspector-title">操作ショートカット</div>
           <ul className="shortcut-list">
+            <li><span>テキスト・枠の追加</span><kbd>キャンバス右クリック</kbd></li>
             <li><span>カード追加</span><kbd>左クリック / ドラッグ</kbd></li>
             <li><span>線を繋ぐ</span><kbd>ノード端の丸をドラッグ</kbd></li>
-            <li><span>カード拡大</span><kbd>ノードをダブルクリック</kbd></li>
+            <li><span>拡大 / 直接編集</span><kbd>ノードをダブルクリック</kbd></li>
             <li><span>複数選択</span><kbd>Shift + ドラッグ</kbd></li>
             <li><span>複製</span><kbd>Ctrl + D</kbd></li>
             <li><span>元に戻す / やり直し</span><kbd>Ctrl + Z / Y</kbd></li>
@@ -267,16 +275,22 @@ export function Inspector({
     `;
   }
 
-  // Note or Frame Node selected
+  // Note, Text, or Frame Node selected
   if (selectedNode.type === "noteNode" || selectedNode.type === "frameNode") {
     const isFrame = selectedNode.type === "frameNode";
     const nd = selectedNode.data || {};
+    const isText = !isFrame && nd.variant === "text";
+    const defaultTheme = isFrame ? "blue" : isText ? "slate" : "gold";
 
     return html`
       <aside className="inspector">
         <div className="inspector-header">
           <span className="inspector-badge note">
-            ${isFrame ? "🔲 エリア枠の編集" : "📝 戦略メモの編集"}
+            ${isFrame
+              ? "🔲 エリア枠の編集"
+              : isText
+              ? "🔤 テキストの編集"
+              : "📝 戦略メモの編集"}
           </span>
           <div className="header-btns">
             <button
@@ -292,18 +306,54 @@ export function Inspector({
           </div>
         </div>
 
-        <div className="inspector-section">
-          <label className="field-label">タイトル</label>
-          <input
-            type="text"
-            className="text-input"
-            value=${nd.title ?? ""}
-            onChange=${(e) => onUpdateNodeData(selectedNode.id, { title: e.target.value })}
-          />
-        </div>
+        ${!isFrame &&
+        html`
+          <div className="inspector-section">
+            <div className="field-label">表示スタイル</div>
+            <div className="seg-row">
+              <button
+                type="button"
+                className=${isText ? "active" : ""}
+                onClick=${() =>
+                  onUpdateNodeData(selectedNode.id, {
+                    variant: "text",
+                    fontSize: nd.fontSize || "md",
+                  })}
+              >
+                🔤 テキスト
+              </button>
+              <button
+                type="button"
+                className=${!isText ? "active" : ""}
+                onClick=${() =>
+                  onUpdateNodeData(selectedNode.id, {
+                    variant: "note",
+                    title: nd.title || "戦略メモ",
+                  })}
+              >
+                📝 戦略メモ
+              </button>
+            </div>
+          </div>
+        `}
+
+        ${!isText &&
+        html`
+          <div className="inspector-section">
+            <label className="field-label">タイトル</label>
+            <input
+              type="text"
+              className="text-input"
+              value=${nd.title ?? ""}
+              onChange=${(e) => onUpdateNodeData(selectedNode.id, { title: e.target.value })}
+            />
+          </div>
+        `}
 
         <div className="inspector-section">
-          <label className="field-label">${isFrame ? "サブタイトル・条件" : "メモ本文"}</label>
+          <label className="field-label">
+            ${isFrame ? "サブタイトル・条件" : isText ? "テキスト内容" : "メモ本文"}
+          </label>
           ${isFrame
             ? html`
                 <input
@@ -317,14 +367,37 @@ export function Inspector({
               `
             : html`
                 <textarea
-                  rows="5"
+                  rows=${isText ? "4" : "5"}
                   className="textarea-input"
                   value=${nd.text ?? ""}
-                  placeholder="参入条件、ターン目安、入替基準など..."
+                  placeholder=${isText
+                    ? "見出しやコメントを自由に入力..."
+                    : "参入条件、ターン目安、入替基準など..."}
                   onChange=${(e) => onUpdateNodeData(selectedNode.id, { text: e.target.value })}
                 />
               `}
         </div>
+
+        ${isText &&
+        html`
+          <div className="inspector-section">
+            <div className="field-label">文字サイズ</div>
+            <div className="seg-row">
+              ${TEXT_SIZE_OPTIONS.map(
+                (sz) => html`
+                  <button
+                    key=${sz.id}
+                    type="button"
+                    className=${(nd.fontSize || "md") === sz.id ? "active" : ""}
+                    onClick=${() => onUpdateNodeData(selectedNode.id, { fontSize: sz.id })}
+                  >
+                    ${sz.label}
+                  </button>
+                `
+              )}
+            </div>
+          </div>
+        `}
 
         <div className="inspector-section">
           <div className="field-label">カラーテーマ</div>
@@ -334,7 +407,7 @@ export function Inspector({
                 <button
                   key=${t.id}
                   type="button"
-                  className=${`theme-btn ${(nd.theme || "gold") === t.id ? "active" : ""}`}
+                  className=${`theme-btn ${(nd.theme || defaultTheme) === t.id ? "active" : ""}`}
                   style=${{ borderColor: t.border, backgroundColor: t.bg, color: t.accent }}
                   onClick=${() => onUpdateNodeData(selectedNode.id, { theme: t.id })}
                 >
