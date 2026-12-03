@@ -4,6 +4,7 @@ import { html } from "../html.js";
 import { CardImage } from "./CardImage.js";
 import {
   CATEGORY_MAP,
+  DEFAULT_CARD_SIZE,
   KEYWORD_OPTIONS,
   ROLE_PRESETS,
   TRIBE_LABELS,
@@ -12,18 +13,20 @@ import {
 export const CatalogContext = React.createContext({
   cardById: new Map(),
   onInspectCard: () => {},
+  cardSize: DEFAULT_CARD_SIZE,
 });
 
 const KEYWORD_MAP = Object.fromEntries(KEYWORD_OPTIONS.map((k) => [k.id, k]));
 const ROLE_MAP = Object.fromEntries(ROLE_PRESETS.map((r) => [r.id, r]));
 
 export const CardNode = memo(function CardNode({ data, selected }) {
-  const { cardById, onInspectCard } = useContext(CatalogContext);
+  const { cardById, onInspectCard, cardSize } = useContext(CatalogContext);
+  const sizeClass = `size-${cardSize || DEFAULT_CARD_SIZE}`;
   const card = cardById.get(data.cardId) || data.fallbackCard;
 
   if (!card) {
     return html`
-      <div className=${`bg-card-node missing ${selected ? "is-selected" : ""}`}>
+      <div className=${`bg-card-node missing ${sizeClass} ${selected ? "is-selected" : ""}`}>
         <${Handle} type="source" position=${Position.Top} id="top" className="bg-handle" />
         <${Handle} type="source" position=${Position.Right} id="right" className="bg-handle" />
         <${Handle} type="source" position=${Position.Bottom} id="bottom" className="bg-handle" />
@@ -77,6 +80,7 @@ export const CardNode = memo(function CardNode({ data, selected }) {
     <div
       className=${[
         "bg-card-node",
+        sizeClass,
         `cat-${card.category.toLowerCase()}`,
         selected ? "is-selected" : "",
         isGolden ? "is-golden" : "",
@@ -128,6 +132,7 @@ export const CardNode = memo(function CardNode({ data, selected }) {
           cardId=${displayCardId}
           alt=${card.name}
           isHero=${card.category === "HERO"}
+          hiRes=${true}
           className="node-card-img"
         />
       </div>

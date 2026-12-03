@@ -20,7 +20,9 @@ import {
 
 import { html } from "./html.js";
 import {
+  CARD_SIZE_PRESETS,
   CATEGORY_MAP,
+  DEFAULT_CARD_SIZE,
   buildEdgeFromPreset,
   createSampleMaps,
 } from "./constants.js";
@@ -34,6 +36,8 @@ import {
   saveMaps,
   loadActiveMapId,
   saveActiveMapId,
+  loadCardSize,
+  saveCardSize,
 } from "./storage.js";
 import {
   downloadJson,
@@ -105,11 +109,18 @@ function Workspace({ catalog, onCatalogReplaced }) {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [defaultEdgePreset, setDefaultEdgePreset] = useState("synergy");
+  const [cardSize, setCardSize] = useState(() => loadCardSize(DEFAULT_CARD_SIZE));
   const [modalState, setModalState] = useState(null);
   const [toast, setToast] = useState(null);
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [isRefreshingCatalog, setIsRefreshingCatalog] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+
+  const handleChangeCardSize = useCallback((nextSize) => {
+    if (!CARD_SIZE_PRESETS[nextSize]) return;
+    setCardSize(nextSize);
+    saveCardSize(nextSize);
+  }, []);
 
   // Context menu & inline editing state
   const [contextMenu, setContextMenu] = useState(null);
@@ -339,6 +350,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
             options,
             lookups,
             startPos: { x: 60, y: 60 },
+            cardSize,
           });
         const newMap = {
           id: makeId("map"),
@@ -373,7 +385,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
         return;
       }
 
-      const startPos = computeNextCanvasOrigin(nodesRef.current);
+      const startPos = computeNextCanvasOrigin(nodesRef.current, cardSize);
       const { nodes: builtNodes, edges: builtEdges } = buildBoardCanvasElements({
         game,
         turnData,
@@ -381,6 +393,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
         options,
         lookups,
         startPos,
+        cardSize,
       });
       if (builtNodes.length === 0) return;
 
@@ -408,7 +421,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
         "success"
       );
     },
-    [lookups, maps, activeMapId, recordSnapshot, setNodes, setEdges, fitView, showToast]
+    [lookups, maps, activeMapId, cardSize, recordSnapshot, setNodes, setEdges, fitView, showToast]
   );
 
   // Undo / Redo handlers
@@ -441,13 +454,17 @@ function Workspace({ catalog, onCatalogReplaced }) {
   }, [future, setNodes, setEdges]);
 
   const getCenterPosition = useCallback(() => {
+    const metrics = CARD_SIZE_PRESETS[cardSize] || CARD_SIZE_PRESETS[DEFAULT_CARD_SIZE];
     const rect = reactFlowWrapper.current?.getBoundingClientRect();
     const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
-    const step = (staggerRef.current++ % 7) * 26 - 78;
+    const step = (staggerRef.current++ % 7) * 28 - 84;
     const pos = screenToFlowPosition({ x: cx + step, y: cy + step });
-    return { x: Math.round(pos.x - 80), y: Math.round(pos.y - 100) };
-  }, [screenToFlowPosition]);
+    return {
+      x: Math.round(pos.x - metrics.width / 2),
+      y: Math.round(pos.y - metrics.approxHeight / 2),
+    };
+  }, [screenToFlowPosition, cardSize]);
 
   const addCardNodeAt = useCallback(
     (cardId, position, extra = {}) => {
@@ -555,7 +572,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
           y: Math.round(position.y),
         },
         zIndex: -1,
-        style: { width: 420, height: 320 },
+        style: { width: 520, height: 520 },
         selected: true,
         data: {
           title: "フェーズ / グループ枠",
@@ -686,16 +703,17 @@ function Workspace({ catalog, onCatalogReplaced }) {
 
       const cardId = event.dataTransfer.getData("application/bg-card-id");
       if (!cardId) return;
+      const metrics = CARD_SIZE_PRESETS[cardSize] || CARD_SIZE_PRESETS[DEFAULT_CARD_SIZE];
       const flowPos = screenToFlowPosition({
         x: event.clientX,
         y: event.clientY,
       });
       addCardNodeAt(cardId, {
-        x: Math.round(flowPos.x - 82),
-        y: Math.round(flowPos.y - 95),
+        x: Math.round(flowPos.x - metrics.width / 2),
+        y: Math.round(flowPos.y - metrics.approxHeight / 2),
       });
     },
-    [screenToFlowPosition, addCardNodeAt, handleImportJsonFile]
+    [screenToFlowPosition, addCardNodeAt, handleImportJsonFile, cardSize]
   );
 
   // Connecting two nodes
@@ -907,12 +925,13 @@ function Workspace({ catalog, onCatalogReplaced }) {
     (minionNode, dgCardId) => {
       if (!minionNode || !cardById.has(dgCardId)) return;
       recordSnapshot();
+      const metrics = CARD_SIZE_PRESETS[cardSize] || CARD_SIZE_PRESETS[DEFAULT_CARD_SIZE];
       const dgNodeId = makeId("node");
       const dgNode = {
         id: dgNodeId,
         type: "cardNode",
         position: {
-          x: minionNode.position.x - 210,
+          x: minionNode.position.x - (metrics.width + 64),
           y: minionNode.position.y,
         },
         selected: false,
@@ -940,7 +959,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
       setEdges((eds) => [...eds, newEdge]);
       showToast("悪夢の恵みノードを配置して接続しました");
     },
-    [cardById, recordSnapshot, setNodes, setEdges, showToast]
+    [cardById, cardSize, recordSnapshot, setNodes, setEdges, showToast]
   );
 
   const handleClearCanvas = useCallback(() => {
@@ -1026,8 +1045,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
   }, []);
 
   const catalogCtxValue = useMemo(
-    () => ({ cardById, onInspectCard: handleInspectCard }),
-    [cardById, handleInspectCard]
+    () => ({ cardById, onInspectCard: handleInspectCard, cardSize }),
+    [cardById, handleInspectCard, cardSize]
   );
 
   const nodeEditCtxValue = useMemo(
@@ -1070,6 +1089,8 @@ function Workspace({ catalog, onCatalogReplaced }) {
             isRefreshingCatalog=${isRefreshingCatalog}
             defaultEdgePreset=${defaultEdgePreset}
             onChangeDefaultEdgePreset=${setDefaultEdgePreset}
+            cardSize=${cardSize}
+            onChangeCardSize=${handleChangeCardSize}
           />
 
           <div className="workspace-body">
@@ -1113,7 +1134,7 @@ function Workspace({ catalog, onCatalogReplaced }) {
                 fitView
                 fitViewOptions=${{ padding: 0.18 }}
                 minZoom=${0.12}
-                maxZoom=${2.2}
+                maxZoom=${2.5}
                 proOptions=${{ hideAttribution: true }}
               >
                 <${Background} color="#262c3d" gap=${24} size=${1.5} />

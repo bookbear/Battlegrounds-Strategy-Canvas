@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import { html } from "../html.js";
-import { EDGE_PRESETS } from "../constants.js";
+import { CARD_SIZE_LIST, EDGE_PRESETS } from "../constants.js";
 
 export function TopBar({
   maps,
@@ -27,6 +27,8 @@ export function TopBar({
   isRefreshingCatalog,
   defaultEdgePreset,
   onChangeDefaultEdgePreset,
+  cardSize,
+  onChangeCardSize,
 }) {
   const fileInputRef = useRef(null);
 
@@ -105,6 +107,25 @@ export function TopBar({
         >
           ⚔ Power.log読込${hasLoadedPowerLog ? " ✓" : ""}
         </button>
+
+        <div className="card-size-pill" title="キャンバス上のカード表示サイズを切り替え">
+          <span className="edge-mode-lbl">カード:</span>
+          <div className="card-size-seg">
+            ${CARD_SIZE_LIST.map(
+              (sz) => html`
+                <button
+                  key=${sz.id}
+                  type="button"
+                  className=${cardSize === sz.id ? "active" : ""}
+                  title=${sz.title}
+                  onClick=${() => onChangeCardSize(sz.id)}
+                >
+                  ${sz.label}
+                </button>
+              `
+            )}
+          </div>
+        </div>
 
         <div className="edge-mode-pill" title="新しく引く線の種類">
           <span className="edge-mode-lbl">線:</span>

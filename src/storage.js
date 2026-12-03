@@ -1,7 +1,26 @@
 const MAPS_STORAGE_KEY = "bg_strategy_canvas_maps_v1";
 const ACTIVE_MAP_KEY = "bg_strategy_canvas_active_id_v1";
+const CARD_SIZE_KEY = "bg_strategy_canvas_card_size_v1";
 const IDB_NAME = "bg_strategy_canvas_db";
 const IDB_STORE = "catalog_cache";
+
+export function loadCardSize(fallback = "md") {
+  try {
+    const val = localStorage.getItem(CARD_SIZE_KEY);
+    if (val === "sm" || val === "md" || val === "lg") return val;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveCardSize(size) {
+  try {
+    localStorage.setItem(CARD_SIZE_KEY, size);
+  } catch {
+    // ignore quota/private mode errors
+  }
+}
 
 export function loadSavedMaps() {
   try {

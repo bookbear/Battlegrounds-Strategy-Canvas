@@ -298,6 +298,46 @@ textarea {
   color: var(--text-main);
 }
 
+.card-size-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 2px 4px 2px 7px;
+  font-size: 12px;
+}
+
+.card-size-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.card-size-seg button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.card-size-seg button:hover {
+  color: var(--text-main);
+  background: #232a3d;
+}
+
+.card-size-seg button.active {
+  background: #362c14;
+  border-color: #c28e1e;
+  color: var(--gold-bright);
+}
+
 /* Sidebar */
 .sidebar {
   width: 330px;
@@ -878,16 +918,32 @@ textarea {
 
 /* Card Node */
 .bg-card-node {
-  width: 172px;
+  width: 244px;
   background: linear-gradient(180deg, #1d2334 0%, #151926 100%);
   border: 1.5px solid #36415c;
   border-radius: 12px;
-  padding: 7px 8px 8px;
+  padding: 6px 6px 9px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
   display: flex;
   flex-direction: column;
   gap: 5px;
   transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.bg-card-node.size-sm {
+  width: 180px;
+  padding: 6px 6px 8px;
+}
+
+.bg-card-node.size-md {
+  width: 244px;
+  padding: 6px 6px 9px;
+}
+
+.bg-card-node.size-lg {
+  width: 312px;
+  padding: 8px 8px 11px;
+  gap: 6px;
 }
 
 .bg-card-node:hover {
@@ -960,7 +1016,7 @@ textarea {
 
 .node-art-wrap {
   width: 100%;
-  height: 158px;
+  height: 336px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -969,9 +1025,21 @@ textarea {
   background: radial-gradient(circle, #232a3e 0%, #121622 100%);
 }
 
+.bg-card-node.size-sm .node-art-wrap {
+  height: 210px;
+}
+
+.bg-card-node.size-md .node-art-wrap {
+  height: 336px;
+}
+
+.bg-card-node.size-lg .node-art-wrap {
+  height: 436px;
+}
+
 .node-card-img {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   display: block;
   pointer-events: none;
@@ -1001,15 +1069,31 @@ textarea {
 
 .node-card-name {
   font-weight: 800;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.25;
   color: #f8fafc;
 }
 
+.bg-card-node.size-sm .node-card-name {
+  font-size: 12px;
+}
+
+.bg-card-node.size-lg .node-card-name {
+  font-size: 14.5px;
+}
+
 .node-card-tribe {
-  font-size: 10px;
+  font-size: 10.5px;
   color: #93c5fd;
   font-weight: 600;
+}
+
+.bg-card-node.size-sm .node-card-tribe {
+  font-size: 10px;
+}
+
+.bg-card-node.size-lg .node-card-tribe {
+  font-size: 11.5px;
 }
 
 .node-hp-chip {
@@ -1030,9 +1114,19 @@ textarea {
   background: #10141e;
   border: 1px solid #2b354b;
   border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.bg-card-node.size-sm .node-stats-bar {
   padding: 2px 8px;
   font-size: 11.5px;
-  font-weight: 800;
+}
+
+.bg-card-node.size-lg .node-stats-bar {
+  padding: 4px 12px;
+  font-size: 13.5px;
 }
 
 .node-stats-bar.is-buffed {
@@ -1760,8 +1854,8 @@ textarea {
 }
 
 .modal-card-img {
-  width: 240px;
-  max-height: 340px;
+  width: 290px;
+  max-height: 440px;
   object-fit: contain;
   filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.65));
 }

@@ -1,12 +1,13 @@
-import { TRIBE_LABELS } from "./constants.js";
+import {
+  CARD_SIZE_PRESETS,
+  DEFAULT_CARD_SIZE,
+  TRIBE_LABELS,
+} from "./constants.js";
 import { resolveLogCard } from "./catalog.js";
 
-const CARD_STEP_X = 198;
-const LEFT_STEP_X = 194;
-const LEFT_GAP_TO_BOARD = 52;
+const LEFT_GAP_TO_BOARD = 56;
 const FRAME_PAD_X = 32;
 const FRAME_PAD_TOP = 68;
-const BOARD_ROW_HEIGHT = 365;
 const SECTION_GAP_Y = 76;
 
 function makeId(prefix = "node") {
@@ -32,16 +33,20 @@ function formatCombatSummary(combat, forSide = "MY") {
     : `戦闘: 相手敗北 ${dmg ? `(-${dmg})` : ""}`.trim();
 }
 
-export function computeNextCanvasOrigin(existingNodes = []) {
+export function computeNextCanvasOrigin(existingNodes = [], cardSize = DEFAULT_CARD_SIZE) {
   if (!existingNodes || existingNodes.length === 0) {
     return { x: 60, y: 60 };
   }
+  const metrics = CARD_SIZE_PRESETS[cardSize] || CARD_SIZE_PRESETS[DEFAULT_CARD_SIZE];
   let minX = Infinity;
   let maxY = -Infinity;
   for (const n of existingNodes) {
     const x = n.position?.x ?? 0;
     const y = n.position?.y ?? 0;
-    const h = Number(n.style?.height) || (n.type === "noteNode" ? 160 : 350);
+    const h =
+      Number(n.style?.height) ||
+      Number(n.measured?.height) ||
+      (n.type === "noteNode" ? 160 : metrics.approxHeight);
     if (x < minX) minX = x;
     if (y + h > maxY) maxY = y + h;
   }
@@ -110,6 +115,7 @@ export function buildBoardCanvasElements({
   options = {},
   lookups,
   startPos = { x: 60, y: 60 },
+  cardSize = DEFAULT_CARD_SIZE,
 }) {
   const {
     withFrame = true,
@@ -117,6 +123,13 @@ export function buildBoardCanvasElements({
     withHand = true,
     showEffect = false,
   } = options;
+
+  const metrics = CARD_SIZE_PRESETS[cardSize] || CARD_SIZE_PRESETS[DEFAULT_CARD_SIZE];
+  const CARD_STEP_X = metrics.stepX;
+  const LEFT_STEP_X = metrics.leftStepX;
+  const CARD_WIDTH = metrics.width;
+  const BOARD_ROW_HEIGHT = metrics.rowHeight;
+  const HAND_ROW_HEIGHT = metrics.handRowHeight;
 
   const includeOpp = (target === "OPP" || target === "BOTH") && Boolean(turnData.combat);
   const includeMy = target === "MY" || target === "BOTH";
@@ -159,7 +172,7 @@ export function buildBoardCanvasElements({
   const frameWidth =
     (minionStartX - startPos.x) +
     (maxCardsInRow - 1) * CARD_STEP_X +
-    172 +
+    CARD_WIDTH +
     FRAME_PAD_X;
 
   const nodes = [];
@@ -354,10 +367,10 @@ export function buildBoardCanvasElements({
     if (myHand.length > 0) {
       const handTopY = cursorY - 24;
       const handCardY = handTopY + (withFrame ? FRAME_PAD_TOP : 0);
-      const handFrameHeight = (withFrame ? FRAME_PAD_TOP : 0) + 330 + 20;
+      const handFrameHeight = (withFrame ? FRAME_PAD_TOP : 0) + HAND_ROW_HEIGHT + 20;
       const handFrameWidth = Math.max(
         420,
-        FRAME_PAD_X * 2 + (myHand.length - 1) * CARD_STEP_X + 172
+        FRAME_PAD_X * 2 + (myHand.length - 1) * CARD_STEP_X + CARD_WIDTH
       );
 
       if (withFrame) {

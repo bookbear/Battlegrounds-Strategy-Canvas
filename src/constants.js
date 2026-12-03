@@ -1,5 +1,52 @@
 import { MarkerType } from "@xyflow/react";
 
+export const CARD_SIZE_PRESETS = {
+  sm: {
+    id: "sm",
+    label: "小",
+    title: "コンパクト表示（一覧重視・既存マップ向け）",
+    width: 180,
+    artHeight: 210,
+    approxHeight: 330,
+    stepX: 204,
+    leftStepX: 200,
+    rowHeight: 405,
+    handRowHeight: 370,
+  },
+  md: {
+    id: "md",
+    label: "標準",
+    title: "標準表示（カードの説明文がそのまま読めるサイズ）",
+    width: 244,
+    artHeight: 336,
+    approxHeight: 465,
+    stepX: 274,
+    leftStepX: 268,
+    rowHeight: 540,
+    handRowHeight: 505,
+  },
+  lg: {
+    id: "lg",
+    label: "大",
+    title: "特大表示（効果テキストを大きくくっきり表示）",
+    width: 312,
+    artHeight: 436,
+    approxHeight: 575,
+    stepX: 344,
+    leftStepX: 338,
+    rowHeight: 650,
+    handRowHeight: 615,
+  },
+};
+
+export const CARD_SIZE_LIST = [
+  CARD_SIZE_PRESETS.sm,
+  CARD_SIZE_PRESETS.md,
+  CARD_SIZE_PRESETS.lg,
+];
+
+export const DEFAULT_CARD_SIZE = "md";
+
 export const CATEGORIES = [
   { id: "MINION", label: "ミニオン", icon: "🐉", accent: "#f6c445" },
   { id: "SPELL", label: "酒場の呪文", icon: "📜", accent: "#52b6ff" },
@@ -169,7 +216,7 @@ export function createSampleMaps(cardById) {
       type: "frameNode",
       position: { x: 40, y: 90 },
       zIndex: -1,
-      style: { width: 580, height: 730 },
+      style: { width: 700, height: 1120 },
       data: {
         title: "① 無限ゴールド＆恵みエンジン（海賊枠）",
         subtitle: "海賊＋アンデッド同居ロビーで参入",
@@ -179,9 +226,9 @@ export function createSampleMaps(cardById) {
     {
       id: "frame-scale",
       type: "frameNode",
-      position: { x: 740, y: 90 },
+      position: { x: 860, y: 90 },
       zIndex: -1,
-      style: { width: 610, height: 730 },
+      style: { width: 700, height: 1120 },
       data: {
         title: "② アンデッド永続スケーリング＆最終盤面",
         subtitle: "呪文連打＋蘇り破壊で永続スタッツ蓄積",
@@ -202,32 +249,32 @@ export function createSampleMaps(cardById) {
       role: "エンジン",
       note: "9G消費ごとに海賊の戦利品獲得",
     }),
-    mkCardNode("n-privateer", "BG33_825", 405, 165, {
+    mkCardNode("n-privateer", "BG33_825", 455, 165, {
       role: "エンジン",
       note: "ゴールド＆呪文回転の相棒",
     }),
-    mkCardNode("n-brann", "BG_LOE_077", 75, 495, {
+    mkCardNode("n-brann", "BG_LOE_077", 75, 695, {
       role: "バフ源",
       darkGiftIds: ["BG36_MidGameEffect_000t10"],
       note: "雄叫び2倍で経済加速",
     }),
-    mkCardNode("n-trinket-priv", "BG35_MagicItem_712", 405, 495, {
+    mkCardNode("n-trinket-priv", "BG35_MagicItem_712", 455, 695, {
       role: "繋ぎ・移行",
       note: "装飾品で私掠船員アクセス補助",
     }),
-    mkCardNode("n-weaver", "BG34_692", 785, 165, {
+    mkCardNode("n-weaver", "BG34_692", 895, 165, {
       role: "コア",
       note: "呪文連打でアンデッド攻撃力UP",
     }),
-    mkCardNode("n-butchery", "BG28_604", 1120, 165, {
+    mkCardNode("n-butchery", "BG28_604", 1275, 165, {
       role: "バフ源",
       note: "蘇り破壊＋全体永続攻撃バフ",
     }),
-    mkCardNode("n-phantom", "BG36_515", 785, 495, {
+    mkCardNode("n-phantom", "BG36_515", 895, 695, {
       role: "コア",
       note: "味方破壊トリガーで永続蓄積",
     }),
-    mkCardNode("n-forsaken", "BG25_010", 1120, 495, {
+    mkCardNode("n-forsaken", "BG25_010", 1275, 695, {
       golden: true,
       role: "フィニッシャー",
       keywords: ["reborn"],
@@ -312,16 +359,16 @@ export function createSampleMaps(cardById) {
       keywords: ["taunt", "reborn"],
       note: "断末魔のたびに獣バフ＆以後のロブスター強化",
     }),
-    mkCardNode("s2-dg-jaws", "BG36_MidGameEffect_000t16", 80, 535, {
+    mkCardNode("s2-dg-jaws", "BG36_MidGameEffect_000t16", 80, 710, {
       role: "バフ源",
       note: "戦闘開始時に断末魔を即起動",
     }),
-    mkCardNode("s2-titus", "BG25_354", 440, 175, {
+    mkCardNode("s2-titus", "BG25_354", 490, 175, {
       role: "コア",
       keywords: ["stealth"],
       note: "断末魔を追加発動",
     }),
-    mkCardNode("s2-portrait", "BG30_MagicItem_310", 440, 535, {
+    mkCardNode("s2-portrait", "BG30_MagicItem_310", 490, 710, {
       role: "エンジン",
       note: "タイタス確保＆体力2倍でスナイプ対策",
     }),
